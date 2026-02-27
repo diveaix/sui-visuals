@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Objects All The Way Down — A Sui Experience</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue:#4DA2FF;--blue-dim:rgba(77,162,255,0.08);--blue-glow:rgba(77,162,255,0.3);
+  --blue-border:rgba(77,162,255,0.12);--mint:#5DFDCB;
+  --bg:#000;--card:#060606;--text:#B8C8DC;--text-dim:#4A5A70;--text-muted:#1C2838;
+  --mono:'JetBrains Mono',monospace;--serif:'Instrument Serif',serif;--sans:'Outfit',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:#000;color:var(--text);font-family:var(--sans);overflow-x:hidden}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:#000}
+::-webkit-scrollbar-thumb{background:var(--blue);border-radius:3px}
+
+/* ===== PRELOADER ===== */
+.preloader{position:fixed;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#0a0a0a 0%,#0a0e14 50%,#0a0a0a 100%);display:flex;justify-content:center;align-items:center;z-index:10000;opacity:1;transition:opacity 1s ease-out}
+.preloader.fade-out{opacity:0;pointer-events:none}
+.preloader-content{text-align:center;color:#e0e0e0}
+.ghost-loader{position:relative;width:64px;height:64px;margin:0 auto 30px;display:flex;justify-content:center;align-items:center}
+.ghost-svg{filter:drop-shadow(0 0 20px rgba(77,162,255,0.4));animation:ghostFloat 3s ease-in-out infinite}
+.ghost-body{fill:#4DA2FF;opacity:0.9}
+.ghost-eye{fill:#000;animation:eyePulse 2s ease-in-out infinite;transform-origin:center}
+.left-eye{animation-delay:0s}.right-eye{animation-delay:0.1s}
+@keyframes ghostFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes eyePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+.loading-text{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:3px;color:var(--blue);opacity:1;margin-bottom:12px;animation:textPulse 2s ease-in-out infinite}
+@keyframes textPulse{0%,100%{opacity:1}50%{opacity:0.1}}
+.loading-progress{width:96px;height:1px;margin:0 auto;border-radius:1px;overflow:hidden}
+.progress-bar{height:100%;background:var(--blue);opacity:0.3;width:0%;transition:width 0.8s ease}
+
+/* ===== THREE.JS CANVAS ===== */
+canvas{position:fixed!important;top:0;left:0;width:100%!important;height:100%!important;z-index:1;pointer-events:auto;opacity:0!important;transition:opacity 2s ease-in}
+canvas.fade-in{opacity:1!important}
+
+/* ===== ARTICLE CONTENT ===== */
+#article-content{position:relative;z-index:5;pointer-events:none;opacity:0;transition:opacity 1.5s ease-in}
+#article-content.fade-in{opacity:1}
+#article-content *{pointer-events:auto}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes dotPulse{0%,100%{box-shadow:0 0 4px var(--blue-glow)}50%{box-shadow:0 0 12px var(--blue-glow)}}
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .7s ease,transform .7s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+/* ===== HERO ===== */
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:40px 20px;position:relative}
+.hero-tag{font-family:var(--mono);font-size:.55rem;text-transform:uppercase;letter-spacing:5px;color:var(--blue);border:1px solid var(--blue-border);padding:6px 18px;border-radius:4px;margin-bottom:40px;opacity:0;animation:fadeUp .8s .3s forwards}
+.hero h1{font-family:var(--serif);font-size:clamp(2.8rem,7vw,5.5rem);font-weight:400;line-height:.95;letter-spacing:-2px;color:#fff;opacity:0;animation:fadeUp .8s .5s forwards}
+.hero h1 em{font-style:italic;color:var(--blue)}
+.hero-sub{font-size:1rem;color:var(--text-dim);max-width:480px;margin:28px auto 0;font-weight:300;line-height:1.8;opacity:0;animation:fadeUp .8s .7s forwards}
+.hero-sub strong{color:var(--text);font-weight:500}
+.hero-hint{font-family:var(--mono);font-size:.5rem;text-transform:uppercase;letter-spacing:3px;color:var(--text-muted);margin-top:48px;opacity:0;animation:fadeUp .8s .9s forwards}
+.hero-hint .blink{animation:blink 1s infinite}
+
+/* ===== LAYOUT ===== */
+.wrap{max-width:720px;margin:0 auto;padding:0 20px}
+section{padding:70px 0}
+
+/* ===== OBJECT CARD ===== */
+.obj-card{background:rgba(6,6,6,0.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--blue-border);border-radius:8px;overflow:hidden;margin:32px 0;transition:border-color .3s}
+.obj-card:hover{border-color:rgba(77,162,255,0.25)}
+.obj-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:rgba(77,162,255,0.03);border-bottom:1px solid var(--blue-border);gap:12px;flex-wrap:wrap}
+.obj-type{font-family:var(--mono);font-size:.6rem;font-weight:600;text-transform:uppercase;letter-spacing:2px;color:var(--blue);display:flex;align-items:center;gap:6px}
+.obj-type .dot{width:6px;height:6px;border-radius:50%;background:var(--blue);animation:dotPulse 2s infinite}
+.obj-uid{font-family:var(--mono);font-size:.55rem;color:var(--text-muted)}
+.obj-meta{display:flex;gap:16px;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,0.02);flex-wrap:wrap}
+.obj-meta-item{font-family:var(--mono);font-size:.55rem;color:var(--text-dim)}
+.obj-meta-item span{color:var(--text-muted)}
+.obj-body{padding:24px}
+.obj-body h2{font-family:var(--serif);font-size:clamp(1.6rem,3vw,2.4rem);font-weight:400;line-height:1.1;letter-spacing:-1px;color:#fff;margin-bottom:20px}
+.obj-body h2 em{font-style:italic;color:var(--blue)}
+.obj-body p{color:#8a99ab;font-weight:300;line-height:1.85;margin-bottom:16px;font-size:.95rem}
+.obj-body strong{color:#c8d4e2;font-weight:500}
+
+/* ===== RACE ===== */
+.race-container{background:rgba(6,6,6,0.85);backdrop-filter:blur(12px);border:1px solid var(--blue-border);border-radius:8px;padding:24px;margin:32px 0}
+.race-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.race-title{font-family:var(--mono);font-size:.6rem;text-transform:uppercase;letter-spacing:3px;color:var(--blue)}
+.race-btn{font-family:var(--mono);font-size:.6rem;text-transform:uppercase;letter-spacing:2px;padding:8px 20px;border:1px solid var(--blue);background:transparent;color:var(--blue);border-radius:4px;cursor:pointer;transition:all .2s}
+.race-btn:hover{background:var(--blue);color:#000}
+.race-btn:disabled{opacity:.3;cursor:not-allowed;background:transparent;color:var(--blue)}
+.race-lane{margin-bottom:16px}
+.race-lane-label{font-family:var(--mono);font-size:.55rem;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;display:flex;justify-content:space-between}
+.race-lane-label .name{color:var(--text-dim)}.race-lane-label .time{color:var(--text-muted);font-size:.5rem}
+.race-track{display:flex;gap:4px;height:28px;align-items:center}
+.race-tx{height:100%;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:.45rem;font-weight:600;color:#000;opacity:.15;transition:opacity .3s,transform .2s;flex:1}
+.race-tx.done{opacity:1;transform:scale(1.02)}
+.race-tx.sui-tx{background:var(--blue)}.race-tx.eth-tx{background:#627eea}
+.race-result{font-family:var(--mono);font-size:.6rem;text-align:center;padding:12px;margin-top:12px;color:var(--mint);opacity:0;transition:opacity .5s}
+.race-result.show{opacity:1}
+
+/* ===== STATS ===== */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--blue-border);border-radius:8px;overflow:hidden;margin:32px 0}
+.stats-bar .stat{background:rgba(6,6,6,0.85);backdrop-filter:blur(8px);padding:24px 16px;text-align:center}
+.stats-bar .stat-val{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--blue)}
+.stats-bar .stat-lbl{font-family:var(--mono);font-size:.45rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted);margin-top:6px}
+
+/* ===== COMPOSE ===== */
+.compose-area{background:rgba(6,6,6,0.85);backdrop-filter:blur(12px);border:1px solid var(--blue-border);border-radius:8px;padding:24px;margin:32px 0}
+.compose-header{font-family:var(--mono);font-size:.6rem;text-transform:uppercase;letter-spacing:3px;color:var(--blue);margin-bottom:14px}
+.compose-objects{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;min-height:50px}
+.compose-chip{font-family:var(--mono);font-size:.6rem;padding:8px 14px;border:1px solid var(--blue-border);border-radius:4px;background:rgba(77,162,255,0.04);color:var(--blue);cursor:pointer;user-select:none;transition:all .2s}
+.compose-chip:hover{border-color:var(--blue);background:rgba(77,162,255,0.08)}
+.compose-chip.in-zone{cursor:pointer;border-color:var(--mint);background:rgba(93,253,203,0.06);color:var(--mint)}
+.compose-chip .chip-type{display:block;font-size:.45rem;color:var(--text-muted);margin-top:2px}
+.compose-dropzone{border:2px dashed var(--blue-border);border-radius:8px;min-height:80px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:16px;transition:all .3s}
+.compose-dropzone .placeholder{font-family:var(--mono);font-size:.5rem;text-transform:uppercase;letter-spacing:2px;color:var(--text-muted)}
+.compose-output{margin-top:16px;padding:16px;background:rgba(0,0,0,0.6);border:1px solid var(--blue-border);border-radius:6px;font-family:var(--mono);font-size:.6rem;color:var(--mint);line-height:2;display:none;white-space:pre-wrap}
+.compose-output.show{display:block;animation:fadeUp .4s forwards}
+
+/* ===== STACK ===== */
+.stack-layers{margin:32px 0}
+.stack-layer{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:rgba(6,6,6,0.85);backdrop-filter:blur(8px);border:1px solid var(--blue-border);border-radius:6px;margin-bottom:3px;cursor:pointer;transition:all .3s}
+.stack-layer:hover{border-color:rgba(77,162,255,0.3);transform:translateX(6px);background:rgba(77,162,255,0.05)}
+.stack-layer-name{font-family:var(--sans);font-weight:600;font-size:.9rem;color:#fff}
+.stack-layer:first-child .stack-layer-name{color:var(--blue)}
+.stack-layer-meta{font-family:var(--mono);font-size:.5rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)}
+.stack-layer-detail{max-height:0;overflow:hidden;transition:max-height .4s ease,padding .3s;padding:0 18px;background:rgba(77,162,255,0.02);border-left:2px solid var(--blue-border);margin-bottom:3px;border-radius:0 0 6px 6px}
+.stack-layer-detail.open{max-height:200px;padding:16px 18px}
+.stack-layer-detail p{font-size:.85rem;color:#8a99ab;font-weight:300;line-height:1.7}
+
+/* ===== TIMELINE ===== */
+.timeline{margin:32px 0;padding-left:24px;position:relative}
+.timeline::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,var(--blue),rgba(77,162,255,0.05))}
+.tl-item{margin-bottom:28px;position:relative}
+.tl-item::before{content:'';position:absolute;left:-28px;top:4px;width:7px;height:7px;border-radius:50%;background:#000;border:2px solid var(--blue);box-shadow:0 0 6px var(--blue-glow)}
+.tl-date{font-family:var(--mono);font-size:.55rem;text-transform:uppercase;letter-spacing:3px;color:var(--blue)}
+.tl-text{color:#8a99ab;font-size:.85rem;margin-top:4px;font-weight:300;line-height:1.7}
+
+.sep{width:40px;height:1px;background:var(--blue-border);margin:0 auto}
+footer{text-align:center;padding:60px 20px;border-top:1px solid rgba(77,162,255,0.05);position:relative;z-index:5}
+footer p{font-family:var(--mono);font-size:.5rem;text-transform:uppercase;letter-spacing:3px;color:var(--text-muted)}
+
+/* ===== TWEAKPANE HIDE ===== */
+.tp-dfwv{display:none!important}
+
+@media(max-width:768px){
+  .stats-bar{grid-template-columns:repeat(2,1fr)}
+  .obj-header{flex-direction:column;align-items:flex-start}
+  .obj-meta{flex-direction:column;gap:6px}
+}
+</style>
+</head>
+<body>
+
+<!-- PRELOADER -->
+<div id="preloader" class="preloader">
+  <div class="preloader-content">
+    <div class="ghost-loader">
+      <svg class="ghost-svg" height="80" viewBox="0 0 512 512" width="80" xmlns="http://www.w3.org/2000/svg">
+        <path class="ghost-body" d="m508.374 432.802s-46.6-39.038-79.495-275.781c-8.833-87.68-82.856-156.139-172.879-156.139-90.015 0-164.046 68.458-172.879 156.138-32.895 236.743-79.495 275.782-79.495 275.782-15.107 25.181 20.733 28.178 38.699 27.94 35.254-.478 35.254 40.294 70.516 40.294 35.254 0 35.254-35.261 70.508-35.261s37.396 45.343 72.65 45.343 37.389-45.343 72.651-45.343c35.254 0 35.254 35.261 70.508 35.261s35.27-40.772 70.524-40.294c17.959.238 53.798-2.76 38.692-27.94z" fill="#4DA2FF"/>
+        <circle class="ghost-eye left-eye" cx="208" cy="225" r="22" fill="#000"/>
+        <circle class="ghost-eye right-eye" cx="297" cy="225" r="22" fill="#000"/>
+      </svg>
+    </div>
+    <div class="loading-text">Initializing objects</div>
+    <div class="loading-progress"><div class="progress-bar"></div></div>
+  </div>
+</div>
+
+<!-- ARTICLE CONTENT -->
+<div id="article-content">
+
+<header class="hero">
+  <div class="hero-tag">Sui × Article Competition 2026</div>
+  <h1>Objects All<br>The Way <em>Down</em></h1>
+  <p class="hero-sub">This is not an article about Sui's object model.<br>This article <strong>is</strong> an object model. Every section is an object. Interact with them.</p>
+  <p class="hero-hint">scroll to inspect objects <span class="blink">▊</span></p>
+</header>
+
+<!-- S1 -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::Section</div>
+      <div class="obj-uid">0x7a3f...e1b2</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> thesis</div>
+      <div class="obj-meta-item"><span>version:</span> 1</div>
+    </div>
+    <div class="obj-body">
+      <h2>The Foundation<br>Is <em>Wrong</em></h2>
+      <p>Let me be blunt about something the crypto world does not love hearing: the chains we have been building on were designed for a reality that has already passed us by. Ethereum showed up in 2013 with an account model — essentially a giant shared spreadsheet where your tokens are just numbers next to your address, stored inside someone else's smart contract. It was revolutionary for its time. But time has moved on.</p>
+      <p>The problem is not that Ethereum's model does not work. It does. The problem is <strong>how</strong> it works. Every transaction, no matter how trivial, stands in line behind every other transaction touching the same state. One viral NFT mint can choke the entire network. Gas fees spike to absurd levels. Confirmations slow to a crawl. You are looking at a single-lane highway pretending to be infrastructure for a global financial system.</p>
+      <p>This is not a new complaint. But what <strong>is</strong> new is that a team of five engineers — Evan Cheng, Sam Blackshear, Adeniyi Abiodun, George Danezis, and Kostas Chalkias — actually went back to the drawing board. These are the same people who built the Move programming language and the Diem blockchain at Meta. When regulators killed Meta's crypto ambitions, they did not retire. They founded <strong>Mysten Labs</strong> and spent two years asking a dangerous question: what if we threw out the account model entirely and started from first principles?</p>
+      <p>Sui went live on mainnet in May 2023. The pitch was deceptively simple: stop treating digital assets like rows in a database. Start treating them like what they actually are — independent, ownable things with their own identity and rules. That single architectural decision changes everything that follows.</p>
+    </div>
+  </div>
+</div></section>
+
+<!-- S2 -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::CoreInsight</div>
+      <div class="obj-uid">0x9c1d...4f8a</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> technical</div>
+      <div class="obj-meta-item"><span>depends_on:</span> 0x7a3f</div>
+    </div>
+    <div class="obj-body">
+      <h2>Every Asset Gets<br><em>Its Own Life</em></h2>
+      <p>Here is the thing that clicked for me when I first dug into Sui: on Ethereum, if you own an NFT, it does not really live with you. It is a line item inside a shared smart contract. A global ledger says "token #847 belongs to address 0x7b," and to do anything with that token, the whole contract has to be read, verified, and updated. Your transaction waits behind everyone else touching that same contract. Every user of every dApp backed by that contract is in the same queue.</p>
+      <p>Sui inverts this completely. Your NFT is not an entry anywhere. It is a <strong>standalone object</strong> — with its own globally unique ID, its own ownership metadata, its own access rules. Think of the difference between renting a storage locker in a massive warehouse where every locker shares one entrance, versus actually holding the thing in your hands and walking wherever you want.</p>
+      <p>This is where parallel execution becomes inevitable rather than aspirational. Because every object is self-contained, the network can instantly determine which transactions are independent. Two people trading different tokens? Those execute <strong>at the same time</strong>, on different validators, with zero contention. It is not the hand-wavy "we will shard it eventually" kind of parallel — it is baked into the data model from day one.</p>
+      <p>Simple operations — sending tokens, minting an NFT, transferring ownership — do not even need full consensus. They take a "fast path" where a handful of validators confirm ownership, sign off, and finalize. Sub-second. No gas war. No MEV sandwich attacks on your transfer. Shared objects like DEX liquidity pools go through Sui's <strong>Mysticeti v2</strong> consensus, which still settles in approximately 390 milliseconds. For context, Ethereum's finality takes around 15 minutes. Solana's takes 2-3 seconds.</p>
+      <p>Then there is Move — Sui's programming language, originally created by Sam Blackshear for Meta's Diem project. Move treats digital assets as "resources": first-class types that cannot be copied, accidentally destroyed, or double-spent. The compiler will not let you. Five of the OWASP Top 10 smart contract vulnerabilities are structurally impossible in Move. Three more are partially mitigated. Security is not bolted on after the fact — it lives in the grammar of the language itself.</p>
+    </div>
+  </div>
+
+  <div class="race-container reveal">
+    <div class="race-header">
+      <div class="race-title">⚡ Parallel vs Sequential (Live)</div>
+      <button class="race-btn" id="raceBtn">Run 8 Transactions</button>
+    </div>
+    <div class="race-lane">
+      <div class="race-lane-label"><span class="name">Sui (Parallel)</span><span class="time" id="suiTime">Pending</span></div>
+      <div class="race-track" id="suiTrack"></div>
+    </div>
+    <div class="race-lane">
+      <div class="race-lane-label"><span class="name">Ethereum (Sequential)</span><span class="time" id="ethTime">Pending</span></div>
+      <div class="race-track" id="ethTrack"></div>
+    </div>
+    <div class="race-result" id="raceResult"></div>
+  </div>
+
+  <div class="stats-bar reveal">
+    <div class="stat"><div class="stat-val">120K</div><div class="stat-lbl">Peak TPS</div></div>
+    <div class="stat"><div class="stat-val">~390ms</div><div class="stat-lbl">Finality</div></div>
+    <div class="stat"><div class="stat-val">45.3M</div><div class="stat-lbl">Accounts</div></div>
+    <div class="stat"><div class="stat-val">$2.6B</div><div class="stat-lbl">Peak TVL</div></div>
+  </div>
+</div></section>
+
+<div class="sep"></div>
+
+<!-- S3 -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::Interactive</div>
+      <div class="obj-uid">0xb4e7...2c9d</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> sandbox</div>
+      <div class="obj-meta-item"><span>composable:</span> true</div>
+    </div>
+    <div class="obj-body">
+      <h2>Objects Are<br><em>Composable</em></h2>
+      <p>Here is something most people miss about Sui: it is not just that objects execute in parallel. It is that you can <strong>compose</strong> them. On Sui, a single transaction can touch multiple objects atomically through what is called a <strong>Programmable Transaction Block (PTB)</strong>. You can split a coin, swap it on a DEX, use the proceeds to mint an NFT, and transfer that NFT to a friend — all in one atomic operation. If any step fails, everything reverts cleanly. No multi-step approvals. No partial failures. No stuck intermediate states.</p>
+      <p>On Ethereum, that same workflow requires four separate transactions, each with its own gas fee, each vulnerable to front-running, each capable of leaving you in a broken intermediate state if one fails halfway through. PTBs are not just a convenience feature — they are a fundamentally different programming model that makes complex operations safer and cheaper.</p>
+      <p><strong>Try it yourself.</strong> Click objects to add them to the transaction block below and watch the code compose:</p>
+    </div>
+  </div>
+
+  <div class="compose-area reveal">
+    <div class="compose-header">Available Objects</div>
+    <div class="compose-objects" id="composeSource">
+      <div class="compose-chip" data-obj="coin" onclick="addToZone(this)"><strong>SUI Coin</strong><span class="chip-type">0x2::sui::SUI</span></div>
+      <div class="compose-chip" data-obj="nft" onclick="addToZone(this)"><strong>NFT #2847</strong><span class="chip-type">0x::nft::Collectible</span></div>
+      <div class="compose-chip" data-obj="ticket" onclick="addToZone(this)"><strong>Event Ticket</strong><span class="chip-type">0x::events::Pass</span></div>
+      <div class="compose-chip" data-obj="sword" onclick="addToZone(this)"><strong>Game Sword</strong><span class="chip-type">0x::game::Weapon</span></div>
+      <div class="compose-chip" data-obj="pool" onclick="addToZone(this)"><strong>DEX Pool</strong><span class="chip-type">0x::dex::Pool [shared]</span></div>
+    </div>
+    <div class="compose-header">Programmable Transaction Block</div>
+    <div class="compose-dropzone" id="composeTarget">
+      <span class="placeholder" id="zonePlaceholder">← Click objects above to compose a PTB</span>
+    </div>
+    <div class="compose-output" id="composeOutput"></div>
+  </div>
+</div></section>
+
+<div class="sep"></div>
+
+<!-- S4 -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::Architecture</div>
+      <div class="obj-uid">0xd2f8...7a1e</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> ecosystem</div>
+      <div class="obj-meta-item"><span>children:</span> 5</div>
+    </div>
+    <div class="obj-body">
+      <h2>Not Just a Chain.<br>A <em>Complete Stack.</em></h2>
+      <p>Here is what separates Sui from every other Layer 1 project I have followed: they did not just ship a blockchain and hand developers a "good luck." Throughout 2025, Mysten Labs and the Sui ecosystem assembled every missing piece of decentralized infrastructure into one vertically integrated platform where every layer speaks Move natively. No other blockchain has pulled this off — not Ethereum, not Solana, not anyone. <strong>Click each layer to inspect:</strong></p>
+    </div>
+  </div>
+
+  <div class="stack-layers reveal">
+    <div class="stack-layer" onclick="toggleLayer(0)"><span class="stack-layer-name">Sui: Execution Layer</span><span class="stack-layer-meta">Object-centric L1 · ~390ms</span></div>
+    <div class="stack-layer-detail" id="layer0"><p>The base layer. Object-centric data model with parallel execution. Mysticeti v2 consensus achieves ~390ms finality. Move language prevents five of the top ten smart contract vulnerabilities at the compiler level. Peak throughput: 120,000+ TPS.</p></div>
+    <div class="stack-layer" onclick="toggleLayer(1)"><span class="stack-layer-name">Walrus: Storage Layer</span><span class="stack-layer-meta">1 PB+ · $140M backed</span></div>
+    <div class="stack-layer-detail" id="layer1"><p>Decentralized blob storage launched March 2025. Data is cryptographically verifiable, content-addressed, and programmable through Move. Backed by a16z, Standard Crypto, Franklin Templeton. Crossed 1 petabyte within months.</p></div>
+    <div class="stack-layer" onclick="toggleLayer(2)"><span class="stack-layer-name">Seal: Access Control Layer</span><span class="stack-layer-meta">Threshold encryption · No SPOF</span></div>
+    <div class="stack-layer-detail" id="layer2"><p>Programmable access control with threshold encryption. Only NFT holders can see a file? Data self-destructs after 30 days? All enforceable on-chain with no single point of failure.</p></div>
+    <div class="stack-layer" onclick="toggleLayer(3)"><span class="stack-layer-name">Nautilus: Compute Layer</span><span class="stack-layer-meta">TEE enclaves · Verifiable AI</span></div>
+    <div class="stack-layer-detail" id="layer3"><p>Off-chain computation inside TEE enclaves producing cryptographic proofs Sui can verify. An AI model runs inference and proves on-chain it used the correct model with correct inputs. This makes autonomous AI agents viable.</p></div>
+    <div class="stack-layer" onclick="toggleLayer(4)"><span class="stack-layer-name">DeepBook: Liquidity Layer</span><span class="stack-layer-meta">On-chain CLOB · Institutional</span></div>
+    <div class="stack-layer-detail" id="layer4"><p>A fully on-chain central limit order book. Institutional-grade matching engine where every order and fill is transparent and verifiable. Combined with sub-second finality, enables real-time trading impossible on other L1s.</p></div>
+  </div>
+</div></section>
+
+<div class="sep"></div>
+
+<!-- S5 -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::Future</div>
+      <div class="obj-uid">0xe5a1...3b7f</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> roadmap</div>
+      <div class="obj-meta-item"><span>status:</span> building</div>
+    </div>
+    <div class="obj-body">
+      <h2>2026:<br><em>Compounding</em> Momentum</h2>
+      <p>The building phase is largely done. What 2026 is about is proving that all these pieces compound — that the stack generates a flywheel of real, sticky adoption rather than speculative hype cycles. And honestly, the early signals are stronger than anything I have seen from a non-Ethereum L1:</p>
+    </div>
+  </div>
+
+  <div class="timeline reveal">
+    <div class="tl-item"><div class="tl-date">Institutional Rails</div><div class="tl-text">Grayscale filed an S-1 for a Sui trust. 21Shares launched a leveraged SUI ETF. HashKey Exchange started SUI/USD spot trading. For the first time, institutional capital has real, regulated pathways into the Sui ecosystem.</div></div>
+    <div class="tl-item"><div class="tl-date">Privacy by Default</div><div class="tl-text">Protocol-level confidential transactions arriving in 2026. Not opt-in — automatic. While privacy coins get delisted from exchanges worldwide, Sui takes the pragmatic path: privacy within compliance frameworks. This is how you get enterprise adoption without regulatory friction.</div></div>
+    <div class="tl-item"><div class="tl-date">AI Agent Economy</div><div class="tl-text">Google AP2 partnership. Nautilus plus Walrus plus Seal form the Sui AI Stack. Over 1.5 million DePIN nodes already in the ecosystem. Sui is positioning itself as the coordination layer for autonomous agents that can pay, verify, and transact without human intervention — and prove they did it correctly.</div></div>
+    <div class="tl-item"><div class="tl-date">Bitcoin on Sui</div><div class="tl-text">xBTC turns BTC into productive capital. Lend it, trade it, earn yield on it — all with sub-second finality. Bitcoin stops being something you just hold and starts being something you actually use. BTCfi on Sui could unlock trillions in dormant value.</div></div>
+    <div class="tl-item"><div class="tl-date">zkLogin Everywhere</div><div class="tl-text">Log in with your Google account. No seed phrases. No wallet extensions. No 12-word recovery nightmares. Active accounts grew 77x in two years — from 584,000 to 45.3 million. This is what mainstream onboarding actually looks like, and no other chain has anything close to it.</div></div>
+  </div>
+</div></section>
+
+<div class="sep"></div>
+
+<!-- CONCLUSION -->
+<section><div class="wrap">
+  <div class="obj-card reveal">
+    <div class="obj-header">
+      <div class="obj-type"><div class="dot"></div> Article::Conclusion</div>
+      <div class="obj-uid">0xf1c9...8d2e</div>
+    </div>
+    <div class="obj-meta">
+      <div class="obj-meta-item"><span>owner:</span> reader</div>
+      <div class="obj-meta-item"><span>type:</span> thesis</div>
+      <div class="obj-meta-item"><span>final:</span> true</div>
+    </div>
+    <div class="obj-body">
+      <h2>Objects All<br>The Way <em>Down</em></h2>
+      <p>What makes me genuinely bullish — and I do not throw that word around loosely — is that this growth is not speculative. It is not token price going up because someone tweeted. It is developers shipping real products on infrastructure that works. They ran <strong>1.16 billion programmable transaction blocks</strong> on Sui in 2025 alone. Developer growth hit 219% year-over-year, outpacing Solana's 83% by a factor of 2.6x. Over a petabyte of decentralized storage is live and being used in production. These are not testnet benchmarks. These are load-bearing numbers.</p>
+      <p>The question used to be "can Sui's technology actually work at scale?" That question has been answered emphatically. The question now is whether the ecosystem converts this architectural advantage into the kind of compounding, sticky adoption that creates a lasting network effect. And 2026 — with privacy features going live, institutional products launching, AI infrastructure maturing, and Bitcoin becoming productive on Sui — looks like the year we find out.</p>
+      <p>If the answer is yes, the implications extend far beyond one chain outperforming another. It means the core abstraction we use for the decentralized web permanently shifts: from accounts to objects, from sequential to parallel, from patching old systems to building ones that were designed correctly from the beginning.</p>
+      <p>And if that sounds familiar, it is because you just experienced it. Every section you read was an object — with a unique ID, an owner, metadata, and dependencies. You raced parallel execution against sequential. You composed a Programmable Transaction Block from independent objects. The medium was the message.</p>
+      <p><em>Objects all the way down.</em></p>
+    </div>
+  </div>
+</div></section>
+
+<footer><p>Written for the Sui X Article Competition, February 2026</p></footer>
+
+</div><!-- end article-content -->
+
+<!-- ===== THREE.JS GHOST VISUAL ===== -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://esm.sh/three@0.162.0",
+    "three/addons/": "https://esm.sh/three@0.162.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+
+// ===== PRELOADER =====
+const preloaderEl = document.getElementById('preloader');
+const articleEl = document.getElementById('article-content');
+const progressBar = document.querySelector('.progress-bar');
+let loadStep = 0;
+function updateLoad(s){ loadStep=s; progressBar.style.width=(s/5*100)+'%'; }
+
+updateLoad(1);
+
+// ===== SCENE SETUP =====
+const scene = new THREE.Scene();
+scene.background = null;
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.z = 20;
+
+updateLoad(2);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.setClearColor(0x000000, 0);
+document.body.appendChild(renderer.domElement);
+
+// ===== POST-PROCESSING =====
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.3, 1.25, 0.0
+);
+composer.addPass(bloomPass);
+
+updateLoad(3);
+
+// Analog decay shader
+const analogDecayShader = {
+  uniforms: {
+    tDiffuse:{value:null}, uTime:{value:0}, uResolution:{value:new THREE.Vector2(window.innerWidth,window.innerHeight)},
+    uAnalogGrain:{value:0.3}, uAnalogBleeding:{value:0.6}, uAnalogVSync:{value:0.5},
+    uAnalogScanlines:{value:0.6}, uAnalogVignette:{value:0.8}, uAnalogJitter:{value:0.2}, uAnalogIntensity:{value:0.4}
+  },
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`
+    uniform sampler2D tDiffuse;uniform float uTime;uniform vec2 uResolution;
+    uniform float uAnalogGrain,uAnalogBleeding,uAnalogVSync,uAnalogScanlines,uAnalogVignette,uAnalogJitter,uAnalogIntensity;
+    varying vec2 vUv;
+    float rand(vec2 st){return fract(sin(dot(st,vec2(12.9898,78.233)))*43758.5453);}
+    void main(){
+      vec2 uv=vUv;float t=uTime*1.8;
+      vec2 jUV=uv;
+      jUV.x+=(rand(vec2(floor(t*60.0)))-0.5)*0.002*uAnalogJitter*uAnalogIntensity;
+      float vsR=sin(t*2.0+uv.y*100.0)*0.015*uAnalogVSync*uAnalogIntensity*step(0.95,rand(vec2(floor(t*4.0))));
+      jUV.y+=vsR;
+      vec4 c=texture2D(tDiffuse,jUV);
+      if(uAnalogBleeding>0.01){
+        float b=0.008*uAnalogBleeding*uAnalogIntensity;float p=t*1.5+uv.y*20.0;
+        c.r=texture2D(tDiffuse,jUV+vec2(sin(p)*b,0.0)).r;
+        c.b=texture2D(tDiffuse,jUV+vec2(-sin(p*1.1)*b*0.8,0.0)).b;
+      }
+      if(uAnalogGrain>0.01){
+        float n=rand(uv+fract(t))*0.06*uAnalogGrain*uAnalogIntensity;
+        c.rgb+=vec3(n)*(1.0-c.rgb);
+      }
+      if(uAnalogScanlines>0.01){
+        float sl=sin(uv.y*800.0)*0.5+0.5;
+        c.rgb*=(1.0-sl*0.06*uAnalogScanlines*uAnalogIntensity);
+      }
+      if(uAnalogVignette>0.01){
+        vec2 vUV=(uv-0.5)*2.0;
+        c.rgb*=1.0-dot(vUV,vUV)*0.25*uAnalogVignette*uAnalogIntensity;
+      }
+      gl_FragColor=c;
+    }`
+};
+const analogPass = new ShaderPass(analogDecayShader);
+composer.addPass(analogPass);
+composer.addPass(new OutputPass());
+
+// ===== ATMOSPHERE =====
+const atmMat = new THREE.ShaderMaterial({
+  uniforms:{
+    ghostPosition:{value:new THREE.Vector3()},revealRadius:{value:43},
+    fadeStrength:{value:2.2},baseOpacity:{value:0.3},revealOpacity:{value:0.0},time:{value:0}
+  },
+  vertexShader:`varying vec2 vUv;varying vec3 vWP;void main(){vUv=uv;vWP=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`
+    uniform vec3 ghostPosition;uniform float revealRadius,fadeStrength,baseOpacity,revealOpacity,time;
+    varying vec2 vUv;varying vec3 vWP;
+    void main(){
+      float d=distance(vWP.xy,ghostPosition.xy);
+      float dr=revealRadius+sin(time*2.0)*5.0;
+      float r=smoothstep(dr*0.2,dr,d);r=pow(r,fadeStrength);
+      float o=mix(revealOpacity,baseOpacity,r);
+      gl_FragColor=vec4(0.001,0.001,0.002,o);
+    }`,
+  transparent:true, depthWrite:false
+});
+const atm = new THREE.Mesh(new THREE.PlaneGeometry(300,300), atmMat);
+atm.position.z=-50; atm.renderOrder=-100; scene.add(atm);
+
+scene.add(new THREE.AmbientLight(0x0a0a2e, 0.08));
+
+// ===== GHOST =====
+const ghostGroup = new THREE.Group();
+scene.add(ghostGroup);
+
+const ghostGeo = new THREE.SphereGeometry(2, 40, 40);
+const pos = ghostGeo.getAttribute('position').array;
+for(let i=0;i<pos.length;i+=3){
+  if(pos[i+1]<-0.2){
+    const x=pos[i],z=pos[i+2];
+    pos[i+1]=-2.0+Math.sin(x*5)*0.35+Math.cos(z*4)*0.25+Math.sin((x+z)*3)*0.15;
+  }
+}
+ghostGeo.computeVertexNormals();
+
+const SUI_BLUE = 0x4DA2FF;
+
+const ghostMat = new THREE.MeshStandardMaterial({
+  color:0x0a1428, transparent:true, opacity:0.88,
+  emissive:SUI_BLUE, emissiveIntensity:5.8,
+  roughness:0.02, metalness:0.0, side:THREE.DoubleSide
+});
+ghostGroup.add(new THREE.Mesh(ghostGeo, ghostMat));
+
+// Rim lights
+const rim1 = new THREE.DirectionalLight(0x4DA2FF, 1.8); rim1.position.set(-8,6,-4); scene.add(rim1);
+const rim2 = new THREE.DirectionalLight(0x5DFDCB, 1.2); rim2.position.set(8,-4,-6); scene.add(rim2);
+
+updateLoad(4);
+
+// ===== EYES =====
+function createEyes(){
+  const eg = new THREE.Group(); ghostGroup.add(eg);
+  const sGeo=new THREE.SphereGeometry(0.45,16,16), sMat=new THREE.MeshBasicMaterial({color:0x000000});
+  const ls=new THREE.Mesh(sGeo,sMat);ls.position.set(-0.7,0.6,1.9);ls.scale.set(1.1,1,0.6);eg.add(ls);
+  const rs=new THREE.Mesh(sGeo,sMat);rs.position.set(0.7,0.6,1.9);rs.scale.set(1.1,1,0.6);eg.add(rs);
+  const eGeo=new THREE.SphereGeometry(0.3,12,12);
+  const lm=new THREE.MeshBasicMaterial({color:SUI_BLUE,transparent:true,opacity:0});
+  const le=new THREE.Mesh(eGeo,lm);le.position.set(-0.7,0.6,2.0);eg.add(le);
+  const rm=new THREE.MeshBasicMaterial({color:SUI_BLUE,transparent:true,opacity:0});
+  const re=new THREE.Mesh(eGeo,rm);re.position.set(0.7,0.6,2.0);eg.add(re);
+  const ogGeo=new THREE.SphereGeometry(0.525,12,12);
+  const lom=new THREE.MeshBasicMaterial({color:SUI_BLUE,transparent:true,opacity:0,side:THREE.BackSide});
+  const log=new THREE.Mesh(ogGeo,lom);log.position.set(-0.7,0.6,1.95);eg.add(log);
+  const rom=new THREE.MeshBasicMaterial({color:SUI_BLUE,transparent:true,opacity:0,side:THREE.BackSide});
+  const rog=new THREE.Mesh(ogGeo,rom);rog.position.set(0.7,0.6,1.95);eg.add(rog);
+  return{lm,rm,lom,rom};
+}
+const eyes = createEyes();
+
+// ===== FIREFLIES =====
+const fireflies=[];
+const ffGroup=new THREE.Group();scene.add(ffGroup);
+for(let i=0;i<20;i++){
+  const fg=new THREE.SphereGeometry(0.02,2,2);
+  const fm=new THREE.MeshBasicMaterial({color:0x4DA2FF,transparent:true,opacity:0.9});
+  const f=new THREE.Mesh(fg,fm);
+  f.position.set((Math.random()-0.5)*40,(Math.random()-0.5)*30,(Math.random()-0.5)*20);
+  const gm=new THREE.MeshBasicMaterial({color:0x6BB8FF,transparent:true,opacity:0.4,side:THREE.BackSide});
+  const g=new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8),gm);
+  f.add(g);
+  const pl=new THREE.PointLight(0x4DA2FF,0.8,3,2);f.add(pl);
+  f.userData={vel:new THREE.Vector3((Math.random()-0.5)*0.04,(Math.random()-0.5)*0.04,(Math.random()-0.5)*0.04),
+    phase:Math.random()*Math.PI*2,ps:2+Math.random()*3,gm,fm,pl};
+  ffGroup.add(f);fireflies.push(f);
+}
+
+// ===== PARTICLES =====
+const particles=[], particlePool=[];
+const pGroup=new THREE.Group();scene.add(pGroup);
+const pGeos=[new THREE.SphereGeometry(0.05,6,6),new THREE.TetrahedronGeometry(0.04,0),new THREE.OctahedronGeometry(0.045,0)];
+const pBaseMat=new THREE.MeshBasicMaterial({color:SUI_BLUE,transparent:true,opacity:0});
+for(let i=0;i<100;i++){
+  const m=pBaseMat.clone();
+  const p=new THREE.Mesh(pGeos[Math.floor(Math.random()*3)],m);
+  p.visible=false;pGroup.add(p);particlePool.push(p);
+}
+function createParticle(){
+  let p=particlePool.length>0?particlePool.pop():null;
+  if(!p&&particles.length<250)return null;
+  if(!p)return null;
+  p.visible=true;
+  const c=new THREE.Color(SUI_BLUE);c.offsetHSL(Math.random()*0.1-0.05,0,0);
+  p.material.color=c;
+  p.position.copy(ghostGroup.position);p.position.z-=0.8+Math.random()*0.6;
+  p.position.x+=(Math.random()-0.5)*3.5;p.position.y+=(Math.random()-0.5)*3.5-0.8;
+  const s=0.6+Math.random()*0.7;p.scale.set(s,s,s);
+  p.rotation.set(Math.random()*6.28,Math.random()*6.28,Math.random()*6.28);
+  p.userData.life=1.0;p.userData.decay=Math.random()*0.003+0.005;
+  p.userData.rs={x:(Math.random()-0.5)*0.015,y:(Math.random()-0.5)*0.015,z:(Math.random()-0.5)*0.015};
+  p.userData.vel={x:(Math.random()-0.5)*0.012,y:(Math.random()-0.5)*0.012-0.002,z:(Math.random()-0.5)*0.012-0.006};
+  p.material.opacity=Math.random()*0.9;
+  particles.push(p);return p;
+}
+
+// ===== RESIZE =====
+window.addEventListener('resize',()=>{
+  camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  composer.setSize(window.innerWidth,window.innerHeight);
+  bloomPass.setSize(window.innerWidth,window.innerHeight);
+  analogPass.uniforms.uResolution.value.set(window.innerWidth,window.innerHeight);
+});
+
+// ===== MOUSE =====
+const mouse=new THREE.Vector2(),prevMouse=new THREE.Vector2(),mouseSpeed=new THREE.Vector2();
+let isMouseMoving=false,moveTimer=null;
+window.addEventListener('mousemove',e=>{
+  prevMouse.copy(mouse);
+  mouse.x=(e.clientX/window.innerWidth)*2-1;
+  mouse.y=-(e.clientY/window.innerHeight)*2+1;
+  mouseSpeed.x=mouse.x-prevMouse.x;mouseSpeed.y=mouse.y-prevMouse.y;
+  isMouseMoving=true;
+  if(moveTimer)clearTimeout(moveTimer);
+  moveTimer=setTimeout(()=>{isMouseMoving=false;},80);
+});
+
+// ===== INIT & PRELOADER COMPLETE =====
+updateLoad(5);
+let isInit=false,time=0,currentMovement=0,lastPT=0,frameCount=0,lastFT=0;
+
+function forceInit(){
+  for(let i=0;i<3;i++)composer.render();
+  for(let i=0;i<10;i++)createParticle();
+  composer.render();
+  isInit=true;
+  setTimeout(()=>{
+    preloaderEl.classList.add('fade-out');
+    articleEl.classList.add('fade-in');
+    renderer.domElement.classList.add('fade-in');
+    setTimeout(()=>{preloaderEl.style.display='none';},1000);
+  },1200);
+}
+setTimeout(forceInit, 200);
+
+// ===== ANIMATE =====
+function animate(ts){
+  requestAnimationFrame(animate);
+  if(!isInit)return;
+  const dt=ts-lastFT;lastFT=ts;if(dt>100)return;
+  time+=(dt/16.67)*0.01;frameCount++;
+
+  atmMat.uniforms.time.value=time;
+  analogPass.uniforms.uTime.value=time;
+
+  // Ghost follows cursor
+  const tX=mouse.x*11, tY=mouse.y*7;
+  const prev=ghostGroup.position.clone();
+  ghostGroup.position.x+=(tX-ghostGroup.position.x)*0.075;
+  ghostGroup.position.y+=(tY-ghostGroup.position.y)*0.075;
+  atmMat.uniforms.ghostPosition.value.copy(ghostGroup.position);
+
+  const mv=prev.distanceTo(ghostGroup.position);
+  currentMovement=currentMovement*0.95+mv*0.05;
+
+  // Float
+  ghostGroup.position.y+=Math.sin(time*2.4)*0.03+Math.cos(time*1.05)*0.018;
+
+  // Pulse
+  const pulse=Math.sin(time*1.6)*0.6;
+  ghostMat.emissiveIntensity=5.8+pulse+Math.sin(time*0.6)*0.12;
+
+  // Fireflies
+  fireflies.forEach(f=>{
+    const d=f.userData;
+    const p=Math.sin(time+d.phase)*0.4*d.ps+0.6;
+    d.gm.opacity=0.4*p;d.fm.opacity=0.9*p;d.pl.intensity=0.8*p;
+    d.vel.x+=(Math.random()-0.5)*0.001;d.vel.y+=(Math.random()-0.5)*0.001;d.vel.z+=(Math.random()-0.5)*0.001;
+    d.vel.clampLength(0,0.04);
+    f.position.add(d.vel);
+    if(Math.abs(f.position.x)>30)d.vel.x*=-0.5;
+    if(Math.abs(f.position.y)>20)d.vel.y*=-0.5;
+    if(Math.abs(f.position.z)>15)d.vel.z*=-0.5;
+  });
+
+  // Body wobble
+  const body=ghostGroup.children[0];
+  const dir=new THREE.Vector2(tX-ghostGroup.position.x,tY-ghostGroup.position.y).normalize();
+  body.rotation.z=body.rotation.z*0.95+-dir.x*0.035;
+  body.rotation.x=body.rotation.x*0.95+dir.y*0.035;
+  body.rotation.y=Math.sin(time*1.4)*0.05*0.35;
+  const sv=1+Math.sin(time*2.1)*0.025*0.35+pulse*0.015;
+  const sb=1+Math.sin(time*0.8)*0.012;
+  const fs=sv*sb;body.scale.set(fs,fs,fs);
+
+  // Eyes glow on movement
+  const isMoving=currentMovement>0.07;
+  const tg=isMoving?1:0;
+  const gs=isMoving?0.62:0.31;
+  const nO=eyes.lm.opacity+(tg-eyes.lm.opacity)*gs;
+  eyes.lm.opacity=nO;eyes.rm.opacity=nO;
+  eyes.lom.opacity=nO*0.3;eyes.rom.opacity=nO*0.3;
+
+  // Particles
+  const shouldCreate=currentMovement>0.005&&isMouseMoving;
+  if(shouldCreate&&ts-lastPT>100){
+    const r=Math.min(5,Math.max(1,Math.floor(Math.sqrt(mouseSpeed.x*mouseSpeed.x+mouseSpeed.y*mouseSpeed.y)*24)));
+    for(let i=0;i<r;i++)createParticle();lastPT=ts;
+  }
+  const pLen=Math.min(particles.length,60);
+  for(let i=0;i<pLen;i++){
+    const idx=(frameCount+i)%particles.length;if(idx>=particles.length)continue;
+    const p=particles[idx];p.userData.life-=p.userData.decay;p.material.opacity=p.userData.life*0.85;
+    if(p.userData.vel){p.position.x+=p.userData.vel.x;p.position.y+=p.userData.vel.y;p.position.z+=p.userData.vel.z;p.position.x+=Math.cos(time*1.8+p.position.y)*0.0008;}
+    if(p.userData.rs){p.rotation.x+=p.userData.rs.x;p.rotation.y+=p.userData.rs.y;p.rotation.z+=p.userData.rs.z;}
+    if(p.userData.life<=0){p.visible=false;p.material.opacity=0;particlePool.push(p);particles.splice(idx,1);i--;}
+  }
+
+  composer.render();
+}
+
+// Kick off
+window.dispatchEvent(new MouseEvent('mousemove',{clientX:window.innerWidth/2,clientY:window.innerHeight/2}));
+animate(0);
+</script>
+
+<!-- ===== ARTICLE INTERACTION SCRIPTS ===== -->
+<script>
+// Scroll reveal
+const observer=new IntersectionObserver(e=>{e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visible')})},{threshold:0.1,rootMargin:'0px 0px -40px 0px'});
+document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
+
+// Race
+const TX_COUNT=8,TX_LABELS=['Swap','Mint','Send','Stake','List','Burn','Bid','Claim'];
+function initTracks(){const s=document.getElementById('suiTrack'),e=document.getElementById('ethTrack');s.innerHTML='';e.innerHTML='';for(let i=0;i<TX_COUNT;i++){const a=document.createElement('div');a.className='race-tx sui-tx';a.textContent=TX_LABELS[i];a.id='sui'+i;s.appendChild(a);const b=document.createElement('div');b.className='race-tx eth-tx';b.textContent=TX_LABELS[i];b.id='eth'+i;e.appendChild(b);}}
+initTracks();
+document.getElementById('raceBtn').addEventListener('click',function(){const btn=this;btn.disabled=true;initTracks();document.getElementById('raceResult').classList.remove('show');document.getElementById('suiTime').textContent='—';document.getElementById('ethTime').textContent='—';const suiStart=performance.now();let suiDone=0,ethDone=0,finished=0;for(let i=0;i<TX_COUNT;i++){setTimeout(()=>{const el=document.getElementById('sui'+i);if(el)el.classList.add('done');suiDone++;if(suiDone===TX_COUNT){document.getElementById('suiTime').textContent=Math.round(performance.now()-suiStart)+'ms';finished++;checkF();}},80+Math.random()*120);}const ethStart=performance.now();function fireE(i){if(i>=TX_COUNT){document.getElementById('ethTime').textContent=Math.round(performance.now()-ethStart)+'ms';finished++;checkF();return;}setTimeout(()=>{const el=document.getElementById('eth'+i);if(el)el.classList.add('done');fireE(i+1);},200+Math.random()*150);}fireE(0);function checkF(){if(finished===2){const r=document.getElementById('raceResult');const s=parseInt(document.getElementById('suiTime').textContent);const e=parseInt(document.getElementById('ethTime').textContent);r.textContent='✓ Sui finished '+(e/s).toFixed(1)+'x faster — parallel execution means independent objects don\'t wait in line.';r.classList.add('show');btn.disabled=false;}}});
+
+// Compose
+const ptbObjs=[];
+const cDesc={coin:{name:'SUI Coin',action:'SplitCoins(coin, [amount])'},nft:{name:'NFT #2847',action:'TransferObjects([nft], recipient)'},ticket:{name:'Event Ticket',action:'MoveCall(events::validate, [ticket])'},sword:{name:'Game Sword',action:'MoveCall(game::equip, [sword, player])'},pool:{name:'DEX Pool',action:'MoveCall(dex::swap, [pool, coin_in])'}};
+window.addToZone=function(chip){const obj=chip.dataset.obj;if(ptbObjs.includes(obj))return;ptbObjs.push(obj);chip.style.opacity='0.3';chip.style.pointerEvents='none';const zone=document.getElementById('composeTarget');const ph=document.getElementById('zonePlaceholder');if(ph)ph.style.display='none';const c=document.createElement('div');c.className='compose-chip in-zone';c.innerHTML=chip.innerHTML;c.onclick=()=>{ptbObjs.splice(ptbObjs.indexOf(obj),1);c.remove();chip.style.opacity='1';chip.style.pointerEvents='auto';if(!ptbObjs.length&&ph)ph.style.display='';updatePTB();};zone.appendChild(c);updatePTB();};
+function updatePTB(){const o=document.getElementById('composeOutput');if(!ptbObjs.length){o.classList.remove('show');return;}let code='// Programmable Transaction Block\n// '+ptbObjs.length+' object(s) — 1 atomic transaction\n\nconst ptb = new TransactionBlock();\n\n';ptbObjs.forEach(obj=>{const d=cDesc[obj];code+='// '+d.name+'\nptb.'+d.action+';\n\n';});code+='// All operations execute atomically.\n// If any step fails, everything reverts.\n';if(ptbObjs.length>=3)code+='\n// ✓ '+ptbObjs.length+' objects in 1 tx. On Ethereum: '+ptbObjs.length+' separate txs.';o.textContent=code;o.classList.add('show');}
+
+// Stack
+window.toggleLayer=function(i){const el=document.getElementById('layer'+i);const isO=el.classList.contains('open');document.querySelectorAll('.stack-layer-detail').forEach(d=>d.classList.remove('open'));if(!isO)el.classList.add('open');};
+</script>
+</body>
+</html>
